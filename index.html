@@ -3567,6 +3567,8 @@ function lvLancarPlan(a){
   const vals={};
   if(a.valores&&typeof a.valores==='object'&&Object.keys(a.valores).length){
     for(const k in a.valores){ const ps=lvEmps(k); const v=lvNum(a.valores[k]); if(!v) continue; ps.forEach(p=>{ vals[p]=r2((vals[p]||0)+v); }); }
+    const tt=a.total!=null?lvNum(a.total):0, soma=r2(Object.keys(vals).reduce((s,k)=>s+vals[k],0));
+    if(tt&&Math.abs(tt-soma)>0.009) throw new Error('Os valores das empresas somam '+brl(soma)+', mas o total informado é '+brl(tt)+'. Confira os valores.');
   } else {
     const emps=lvEmps(a.empresas||a.empresa); if(!emps||!emps.length) throw new Error('Diga em quais empresas lançar.');
     const tot=lvNum(a.total!=null?a.total:a.valor); if(!tot) throw new Error('Falta o valor.');
@@ -3578,7 +3580,7 @@ function lvLancarPlan(a){
 }
 function xLancar(a){
   const p=lvLancarPlan(a), g='m'+nextId(), ks=Object.keys(p.vals);
-  ks.forEach(emp=>newEntry({emp,ano:p.ano,mes:p.mes,tipo:p.tipo,venc:p.dia,pgto:null,desc:p.desc,valor:p.vals[emp],banco:bancoPara(p.banco,emp),pos:p.pos,obs:p.obs,g}));
+  ks.forEach(emp=>newEntry({emp,ano:p.ano,mes:p.mes,tipo:p.tipo,venc:p.dia,pgto:null,desc:p.desc,valor:p.vals[emp],banco:bancoPara(p.banco,emp),pos:(p.pos||(p.tipo==='D'&&p.banco&&ownerOf(p.banco,emp)===emp&&ks.length>1&&ks.some(k=>k!==emp&&ownerOf(p.banco,k)===emp)?'PAGO':null)),obs:p.obs,g}));
   KNOWN=null; return ks.length>1?'Lançado em '+ks.length+' empresas.':'Lançamento salvo.';
 }
 function lvFind(id){ const e=ALL.find(x=>x.id===id); if(!e) throw new Error('Lançamento não encontrado (código '+id+').'); return e; }
@@ -3631,7 +3633,7 @@ const LV_TELA=['abrir_aba','tema','mes_lembretes'];
 function lvDescribe(f,a){
   try{
     if(f==='lancar'){ const p=lvLancarPlan(a), ks=Object.keys(p.vals), tot=r2(ks.reduce((s,k)=>s+p.vals[k],0));
-      return {titulo:(p.tipo==='D'?'Despesa':'Entrada')+': '+p.desc,linhas:[MES[p.mes-1]+'/'+p.ano+(p.dia!=null?' · dia '+p.dia:'')+(p.banco?' · banco '+p.banco:'')+(p.pos?' · '+p.pos:''),ks.map(k=>k+' '+brl(p.vals[k])).join(' · ')+(ks.length>1?' (total '+brl(tot)+')':'')]}; }
+      return {titulo:(p.tipo==='D'?'Despesa':'Entrada')+': '+p.desc,linhas:[MES[p.mes-1]+'/'+p.ano+(p.dia!=null?' · dia '+p.dia:'')+(p.banco?' · banco '+p.banco:'')+(p.pos?' · '+p.pos:''),ks.map(k=>k+' '+brl(p.vals[k])).join(' · ')+(ks.length>1?' (total '+brl(tot)+')':'')].concat(p.tipo==='D'&&p.banco?ks.filter(k=>{const o=ownerOf(p.banco,k);return o&&o!==k&&o!==IGN;}).map(k=>k+' passa a dever '+brl(p.vals[k])+' a '+ownerOf(p.banco,k)+' (banco '+p.banco+')').concat(ks.some(k=>ownerOf(p.banco,k)===undefined||ownerOf(p.banco,k)===null)?['Banco não reconhecido: defina o dono em Dados › Configurações para gerar a dívida.']:[]):[])}; }
     if(f==='editar_lancamento'){ const e=lvFind(a.id); return {titulo:'Alterar: '+e.desc,linhas:[e.emp+' · '+MES[e.mes-1]+'/'+e.ano+' · '+brl(e.valor),'Novo: '+Object.entries(a.campos||{}).map(([k,v])=>k+' = '+v).join(', ')]}; }
     if(f==='excluir_lancamento'){ const e=lvFind(a.id); return {titulo:'Excluir: '+e.desc,linhas:[e.emp+' · '+MES[e.mes-1]+'/'+e.ano+' · '+brl(e.valor)]}; }
     if(f==='pagar_dividas'){ const l=lvDividasAlvo(a), pg=a.pago!==false; if(!l.length) throw new Error('Nenhuma dívida encontrada com esse filtro.'); return {titulo:(pg?'Marcar como pagas: ':'Reabrir: ')+l.length+' dívidas',linhas:[brl(r2(l.reduce((s,d)=>s+d.v,0)))+' · '+Array.from(new Set(l.map(d=>d.dev+' → '+d.cred))).slice(0,4).join(', ')]}; }
@@ -3666,7 +3668,7 @@ FERRAMENTAS DE LEITURA (use em "consultas"):
 - dividas {de?:devedor, para?:credor, ano?, situacao?:"aberto"|"pago"|"todas"}: quem deve a quem, saldo líquido por par e itens com id.
 - lembretes_listar {mes?, ano?, situacao?:"falta"|"feito"|"todas"}: lembretes do mês com id e situação.
 FERRAMENTAS QUE GRAVAM (use em "acoes"):
-- lancar {tipo, ano, mes, dia?, descricao, empresas?:[nomes], total? (dividido igualmente entre as empresas), valores?:{"Piedade":100,"Cerquilho":50} (valor de cada uma, use quando forem diferentes), banco?, posicao?, obs?}
+- lancar {tipo, ano, mes, dia?, descricao, empresas?:[nomes], total? (dividido igualmente entre as empresas), valores?:{"Piedade":100,"Cerquilho":50} (valor de cada uma, use quando forem diferentes). Se o usuário disser um total e quanto uma empresa pagou, calcule o restante das outras e envie TODOS os valores em "valores" junto com "total" (o aplicativo confere se a soma bate), banco?, posicao?, obs?}. DÍVIDAS ENTRE EMPRESAS: o banco/cartão define quem pagou (a letra final é o dono: "Cora CNA" = CNA). Cada empresa que não é dona do banco passa a dever o valor dela ao dono, automaticamente; a empresa dona fica como paga. Se o usuário disser que uma empresa pagou parte pelo banco dela, coloque o banco e calcule o valor das outras (total menos o que o dono pagou) em "valores"; NÃO marque posicao como paga, senão a dívida some. O vencimento vai em "dia" (ex.: "10")
 - editar_lancamento {id, campos:{descricao?,valor?,tipo?,mes?,ano?,empresa?,dia?,banco?,posicao?,obs?}} (descubra o id com buscar_lancamentos)
 - excluir_lancamento {id}
 - pagar_dividas {ids?:[...] ou filtro de?,para?,ano?, pago:true|false}
