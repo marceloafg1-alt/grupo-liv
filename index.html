@@ -3668,7 +3668,7 @@ FERRAMENTAS DE LEITURA (use em "consultas"):
 - dividas {de?:devedor, para?:credor, ano?, situacao?:"aberto"|"pago"|"todas"}: quem deve a quem, saldo líquido por par e itens com id.
 - lembretes_listar {mes?, ano?, situacao?:"falta"|"feito"|"todas"}: lembretes do mês com id e situação.
 FERRAMENTAS QUE GRAVAM (use em "acoes"):
-- lancar {tipo, ano, mes, dia?, descricao, empresas?:[nomes], total? (dividido igualmente entre as empresas), valores?:{"Piedade":100,"Cerquilho":50} (valor de cada uma, use quando forem diferentes). Se o usuário disser um total e quanto uma empresa pagou, calcule o restante das outras e envie TODOS os valores em "valores" junto com "total" (o aplicativo confere se a soma bate), banco?, posicao?, obs?}. DÍVIDAS ENTRE EMPRESAS: o banco/cartão define quem pagou (a letra final é o dono: "Cora CNA" = CNA). Cada empresa que não é dona do banco passa a dever o valor dela ao dono, automaticamente; a empresa dona fica como paga. Se o usuário disser que uma empresa pagou parte pelo banco dela, coloque o banco e calcule o valor das outras (total menos o que o dono pagou) em "valores"; NÃO marque posicao como paga, senão a dívida some. O vencimento vai em "dia" (ex.: "10"). Escreva o banco só com o nome ("Cora CNA", sem a palavra "banco"). NUNCA trate isso como pagamento parcial nem escreva isso na observação: a conta toda está paga pelo dono do banco, e na "fala" diga apenas quanto cada empresa fica (ex.: "CNA 2.750,00 e Piedade 2.647,84, que passa a dever ao CNA"), sem dizer que ficou em aberto
+- lancar {tipo, ano, mes, dia?, descricao, empresas?:[nomes], total? (dividido igualmente entre as empresas), valores?:{"Piedade":100,"Cerquilho":50} (valor de cada uma, use quando forem diferentes). Se o usuário disser um total e quanto uma empresa pagou, calcule o restante das outras e envie TODOS os valores em "valores" junto com "total" (o aplicativo confere se a soma bate), banco?, posicao?, obs?}. DÍVIDAS ENTRE EMPRESAS: o banco/cartão define quem pagou (a letra final é o dono: "Cora CNA" = CNA). Cada empresa que não é dona do banco passa a dever o valor dela ao dono, automaticamente; a empresa dona fica como paga. Se o usuário disser que uma empresa pagou parte pelo banco dela, coloque o banco e calcule o valor das outras (total menos o que o dono pagou) em "valores"; NÃO marque posicao como paga, senão a dívida some. O vencimento vai em "dia" (ex.: "10"). Escreva o banco só com o nome ("Cora CNA", sem a palavra "banco"). NUNCA trate isso como pagamento parcial. Não preencha "obs" por conta própria (nem com quem pagou quanto): só use "obs" quando o usuário pedir uma observação e então escreva o que ele pediu. Também: a conta toda está paga pelo dono do banco, e na "fala" diga apenas quanto cada empresa fica (ex.: "CNA 2.750,00 e Piedade 2.647,84, que passa a dever ao CNA"), sem dizer que ficou em aberto
 - editar_lancamento {id, campos:{descricao?,valor?,tipo?,mes?,ano?,empresa?,dia?,banco?,posicao?,obs?}} (descubra o id com buscar_lancamentos)
 - excluir_lancamento {id}
 - pagar_dividas {ids?:[...] ou filtro de?,para?,ano?, pago:true|false}
@@ -4031,6 +4031,15 @@ async function vzSubmit(){
     if(/^(obrigad[oa]|valeu|tchau|ate mais|pode parar|so isso|encerrar|fechar|cancela tudo)\b/.test(n)){ if(/cancela/.test(n)) LVP=[]; VZ.busy=false; vzSay('De nada!',()=>{ LU.card=!!LVP.length; vzConvEnd(); }); return; }
     if(LVP.length&&/^(sim|confirma|confirmo|pode|pode lancar|pode fazer|isso|isso mesmo|ok|manda ver|vai|claro|positivo|faz)\b/.test(n)){
       LU.vs='think'; lvDrawB(); const out=await lvRunSel(); const fala=out?out.map(o=>o.txt).join(' '):'Nada para fazer.'; LU.res={fala:fala}; vzSay(fala,depois); return;
+    }
+    if(LVP.length>1){
+      const ORD={primeir:1,segund:2,terceir:3,quart:4,quint:5,sext:6}, mo=n.match(/\b(primeir|segund|terceir|quart|quint|sext)[oa]\b/), md=n.match(/\b(?:numero |n |item )?([1-9])\b/), idx=(mo?ORD[mo[1]]:(md?+md[1]:0))-1, alvo=LVP[idx];
+      const so=/^(so|apenas|somente)\b/.test(n), tira=/^(tira|tire|remove|remova|exclui|exclua|cancela|cancele|nao lance|nao quero)\b/.test(n);
+      if(alvo&&(so||tira)){
+        LVP.forEach((x,i)=>{ x.sel=so?(i===idx&&!x.d.erro):(i===idx?false:x.sel); });
+        const falas=so?'Certo, só o '+(idx+1)+'º. Posso fazer? Diga sim.':'Certo, tirei o '+(idx+1)+'º. Posso fazer o resto? Diga sim.';
+        LU.res={fala:falas}; lvDrawB(); vzSay(falas,depois); return;
+      }
     }
     if(LVP.length&&/^(nao|cancela|cancelar|deixa|esquece|desiste)\b/.test(n)){ LVP=[]; LU.res={fala:'Tudo bem, cancelei.'}; LU.exec=null; vzSay('Tudo bem, cancelei.',depois); return; }
     LU.vs='think'; lvDrawB(); const r=await lvPergunta(txt,'voz'); LU.vtext=txt;
