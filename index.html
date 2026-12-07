@@ -2467,6 +2467,7 @@ function normBank(b){
 }
 function mapOf(n){ if(Object.prototype.hasOwnProperty.call(CFG.bankMap,n)) return CFG.bankMap[n]; if(DEFMAP[n]!==undefined) return DEFMAP[n]; const m=n.match(/^(CORA|C6)\s+(PF|CNA|P|C|S|I|M)$/); return m?SUF[m[2]]:undefined; }
 function ownerOf(banco,emp){ const n=normBank(banco); if(!n) return undefined; const o=mapOf(n); if(o===undefined) return null; if(o===OWN) return emp; return o; }
+function bancoPara(banco,emp){ if(!banco) return banco; const n=normBank(banco), o=n?mapOf(n):undefined; return (o&&o!==OWN&&o!==IGN&&o===emp)?null:banco; }
 function buildDebts(){
   const list=[], unk={};
   for(const e of ALL){
@@ -2502,7 +2503,7 @@ const S={tab:'painel',p_emps:[],p_anos:[],multi:{emp:false,ano:false},d_open:fal
   f:{tipo:'D',ano:2026,mes:11,venc:'',pgto:'',desc:'',emps:{},banco:'',pos:'',obs:''},
   imp:{ano:2023,emp:'',mode:'smart',res:null,busy:false},
   del:{emps:[],anos:[],meses:[]},
-  x:{emp:'Porto Feliz',ano:'2026',layout:'single',pdfEmp:'Porto Feliz',pdfAno:'2026'}};
+  x:{emp:'Porto Feliz',ano:'2026',layout:'single',pdfEmp:'Porto Feliz',pdfAno:'2026',meses:[],pdfMeses:[]}};
 const H=(strings,...v)=>strings.reduce((a,s,i)=>a+s+(i<v.length?v[i]:''),'');
 const sumV=l=>r2(l.reduce((a,d)=>a+d.v,0));
 function chips(k,opts,cur,num,dot){ return '<div class="chips">'+opts.map(o=>{ const v=typeof o==='object'?o.v:o, l=typeof o==='object'?o.l:o; return '<button class="chip'+(String(cur)===String(v)?' on':'')+'" data-act="set" data-k="'+k+'" data-v="'+esc(v)+'"'+(num?' data-n="1"':'')+'>'+(dot&&COR[v]?'<span class="cd" style="background:'+COR[v]+'"></span>':'')+esc(l)+'</button>'; }).join('')+'</div>'; }
@@ -2692,6 +2693,8 @@ function bankRows(){
   return Array.from(c.entries()).sort((a,b)=>b[1]-a[1]).slice(0,70);
 }
 function ownerLabel(o){ return o===undefined?'sem dono definido':(o===OWN?'a própria empresa':(o===IGN?'ignorado':o)); }
+function mesChips(k,sel){ return '<div class="field"><label>Meses (sem marcar = todos)</label><div class="chips wrap"><button class="chip'+(sel.length?'':' on')+'" data-act="xmes" data-k="'+k+'" data-v="0">Todos</button>'+M3.map((m,i)=>'<button class="chip'+(sel.indexOf(i+1)>=0?' on':'')+'" data-act="xmes" data-k="'+k+'" data-v="'+(i+1)+'">'+m[0].toUpperCase()+m.slice(1)+'</button>').join('')+'</div></div>'; }
+function mesOk(sel,m){ return !sel||!sel.length||sel.indexOf(m)>=0; }
 function vDados(){
   const ys=years(), im=S.imp, x=S.x, res=im.res;
   const empOpts=[{v:GRUPO,l:'Grupo: Porto Feliz + Cerquilho + Itapetininga'}].concat(EMPS.map(p=>({v:p,l:p})));
@@ -2718,9 +2721,11 @@ function vDados(){
   P.exp=H`
   <div class="card"><h2>Exportar em Excel</h2><p class="sub">Gera a planilha no padrão das suas, com uma aba por mês, saldo corrido e totais em fórmulas.</p>
    <div class="g2"><div class="field"><label>Empresa</label><select class="inp" data-x="emp">${selOpts(empOpts,x.emp)}</select></div><div class="field"><label>Ano</label><select class="inp" data-x="ano">${selOpts(anoOpts,x.ano)}</select></div></div>
+   ${mesChips('meses',x.meses||[])}
    <div class="actions"><button class="btn pri" data-act="exp" data-v="xlsx">${ic('down',16)} Baixar planilha (.xlsx)</button><button class="btn" data-act="exp" data-v="dxlsx">${ic('down',16)} Planilha de dívidas</button></div></div>
   <div class="card"><h2>Exportar em PDF</h2><p class="sub">Relatórios organizados, com resumo mês a mês e o detalhe de cada mês.</p>
    <div class="g2"><div class="field"><label>Empresa</label><select class="inp" data-x="pdfEmp">${selOpts([{v:'Todas',l:'Todas as empresas'}].concat(EMPS.map(p=>({v:p,l:p}))),x.pdfEmp)}</select></div><div class="field"><label>Ano</label><select class="inp" data-x="pdfAno">${selOpts(anoOpts,x.pdfAno)}</select></div></div>
+   ${mesChips('pdfMeses',x.pdfMeses||[])}
    <div class="actions"><button class="btn pri" data-act="exp" data-v="pdf">${ic('down',16)} Relatório mensal (PDF)</button><button class="btn" data-act="exp" data-v="dpdf">${ic('down',16)} Relatório de dívidas (PDF)</button></div>
    <p class="sub" style="margin-top:10px">As exportações de dívidas usam o período e a situação escolhidos na aba Dívidas.</p></div>`;
   const dl=S.del, dm=delMatch(), dt=totals(dm), dchips=(k,all,sel,dot)=>'<div class="chips wrap"><button class="chip'+(sel.length?'':' on')+'" data-act="dclr" data-k="'+k+'">'+(k==='emps'?'Todas':'Todos')+'</button>'+all.map(o=>{ const v=typeof o==='object'?o.v:o, l=typeof o==='object'?o.l:o, on=sel.indexOf(v)>=0; return '<button class="chip'+(on?' on':'')+'" data-act="dtog" data-k="'+k+'" data-v="'+esc(v)+'">'+(dot&&COR[v]&&!on?'<span class="cd" style="background:'+COR[v]+'"></span>':'')+esc(l)+'</button>'; }).join('')+'</div>';
@@ -2966,12 +2971,12 @@ async function exportExcel(){
   if(!window.ExcelJS){ toast('A biblioteca de planilhas não carregou. Verifique a conexão e recarregue.'); return; }
   const x=S.x, grupo=x.emp===GRUPO; let emps=grupo?['Porto Feliz','Cerquilho','Itapetininga']:[x.emp];
   const anos=x.ano==='Todos'?years():[+x.ano], per=[];
-  anos.forEach(a=>{ for(let m=1;m<=12;m++) if(emps.some(p=>monthEntries(p,a,m).length)) per.push({a:a,m:m}); });
+  anos.forEach(a=>{ for(let m=1;m<=12;m++) if(mesOk(x.meses,m)&&emps.some(p=>monthEntries(p,a,m).length)) per.push({a:a,m:m}); });
   if(!per.length){ toast('Não há lançamentos para exportar neste filtro.'); return; }
   emps=emps.filter(p=>per.some(q=>monthEntries(p,q.a,q.m).length));
   const wb=new ExcelJS.Workbook(); wb.creator='Grupo Liv'; wb.created=new Date();
   per.reverse().forEach(q=>writeMonthSheet(wb,monthModel(emps,q.a,q.m)));
-  const buf=await wb.xlsx.writeBuffer(), nm=(grupo?'PORTO_FELIZ_CERQUILHO_ITAPETININGA':slug(x.emp).toUpperCase())+'_'+(x.ano==='Todos'?'TODOS':x.ano);
+  const buf=await wb.xlsx.writeBuffer(), nm=(grupo?'PORTO_FELIZ_CERQUILHO_ITAPETININGA':slug(x.emp).toUpperCase())+'_'+(x.ano==='Todos'?'TODOS':x.ano)+(x.meses&&x.meses.length?'_'+x.meses.slice().sort((a,b)=>a-b).map(m=>String(m).padStart(2,'0')).join('-'):'');
   await saveFile('CONTABILIDADE_'+nm+'.xlsx',new Blob([buf],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'}));
 }
 /* planilha de dívidas */
@@ -3034,13 +3039,14 @@ async function exportPdfMensal(){
   let y=86;
   for(const ano of anos){
     let ac=saldoAntes(emp,ano,1); const body=[]; 
-    for(let m=1;m<=12;m++){ const t=totals(monthEntries(emp,ano,m)); ac=r2(ac+t.saldo); if(t.n) body.push([MES[m-1],brlP(t.ent),brlP(t.desp),brlP(t.saldo),brlP(ac)]); }
+    for(let m=1;m<=12;m++){ const t=totals(monthEntries(emp,ano,m)); ac=r2(ac+t.saldo); if(t.n&&mesOk(x.pdfMeses,m)) body.push([MES[m-1],brlP(t.ent),brlP(t.desp),brlP(t.saldo),brlP(ac)]); }
     if(!body.length) continue;
     y=pdfHead(d,y,'Resumo de '+ano);
     d.autoTable({startY:y,head:[['Mês','Entradas','Despesas','Saldo do mês','Acumulado']],body:body,theme:'striped',styles:{fontSize:9,cellPadding:4},headStyles:PDF_HEAD,columnStyles:{0:{fontStyle:'bold'},1:{halign:'right',textColor:[15,157,107]},2:{halign:'right',textColor:[229,56,79]},3:{halign:'right'},4:{halign:'right'}},margin:{left:32,right:32}});
     y=d.lastAutoTable.finalY+22;
   }
   for(const ano of anos) for(let m=1;m<=12;m++){
+    if(!mesOk(x.pdfMeses,m)) continue;
     const list=monthEntries(emp,ano,m); if(!list.length) continue;
     d.addPage(); y=44; y=pdfHead(d,y,MES[m-1]+' de '+ano+' · '+(emp==='Todas'?'Todas as empresas':emp));
     const t=totals(list), sa=saldoAntes(emp,ano,m);
@@ -3055,7 +3061,7 @@ async function exportPdfMensal(){
       y=d.lastAutoTable.finalY+14;
     }
   }
-  await pdfFinish(d,'RELATORIO_'+(emp==='Todas'?'TODAS':slug(emp).toUpperCase())+'_'+(x.pdfAno==='Todos'?'TODOS':x.pdfAno)+'.pdf');
+  await pdfFinish(d,'RELATORIO_'+(emp==='Todas'?'TODAS':slug(emp).toUpperCase())+'_'+(x.pdfAno==='Todos'?'TODOS':x.pdfAno)+(x.pdfMeses&&x.pdfMeses.length?'_'+x.pdfMeses.slice().sort((a,b)=>a-b).map(m=>String(m).padStart(2,'0')).join('-'):'')+'.pdf');
 }
 async function exportPdfDividas(){
   const f=dFilter(), list=debtList(f).sort((a,b)=>ym(a.e.ano,a.e.mes)-ym(b.e.ano,b.e.mes)||a.e.o-b.e.o);
@@ -3572,7 +3578,7 @@ function lvLancarPlan(a){
 }
 function xLancar(a){
   const p=lvLancarPlan(a), g='m'+nextId(), ks=Object.keys(p.vals);
-  ks.forEach(emp=>newEntry({emp,ano:p.ano,mes:p.mes,tipo:p.tipo,venc:p.dia,pgto:null,desc:p.desc,valor:p.vals[emp],banco:p.banco,pos:p.pos,obs:p.obs,g}));
+  ks.forEach(emp=>newEntry({emp,ano:p.ano,mes:p.mes,tipo:p.tipo,venc:p.dia,pgto:null,desc:p.desc,valor:p.vals[emp],banco:bancoPara(p.banco,emp),pos:p.pos,obs:p.obs,g}));
   KNOWN=null; return ks.length>1?'Lançado em '+ks.length+' empresas.':'Lançamento salvo.';
 }
 function lvFind(id){ const e=ALL.find(x=>x.id===id); if(!e) throw new Error('Lançamento não encontrado (código '+id+').'); return e; }
@@ -4283,7 +4289,7 @@ async function saveForm(){
   if(!f.desc.trim()){ toast('Informe a descrição.'); return; }
   if(!sel.length){ toast('Informe o valor de pelo menos uma empresa.'); return; }
   const g='m'+nextId();
-  sel.forEach(p=>newEntry({emp:p,ano:+f.ano,mes:+f.mes,tipo:f.tipo,venc:numish(f.venc),pgto:null,desc:f.desc.trim(),valor:parseMoney(f.emps[p]),banco:f.banco.trim()||null,pos:f.pos||null,obs:f.obs.trim()||null,g:g}));
+  sel.forEach(p=>newEntry({emp:p,ano:+f.ano,mes:+f.mes,tipo:f.tipo,venc:numish(f.venc),pgto:null,desc:f.desc.trim(),valor:parseMoney(f.emps[p]),banco:bancoPara(f.banco.trim()||null,p),pos:f.pos||null,obs:f.obs.trim()||null,g:g}));
   const n=sel.length; f.desc=''; f.obs=''; f.total=''; sel.forEach(p=>{ f.emps[p]=''; }); KNOWN=null;
   await commit(); toast(n>1?'Lançamento salvo em '+n+' empresas.':'Lançamento salvo.');
 }
@@ -4350,6 +4356,7 @@ document.addEventListener('click',async ev=>{
     case 'dmore': S.d_limit+=120; render(); break;
     case 'dtog': { const arr=S.del[d.k], val=d.k==='emps'?d.v:+d.v, k=arr.indexOf(val); if(k>=0) arr.splice(k,1); else arr.push(val); render(); break; }
     case 'dclr': S.del[d.k]=[]; render(); break;
+    case 'xmes': { const arr=S.x[d.k]||(S.x[d.k]=[]), v=+d.v; if(!v) arr.length=0; else { const i=arr.indexOf(v); if(i>=0) arr.splice(i,1); else arr.push(v); } render(); break; }
     case 'dask': openDelConfirm(); break;
     case 'impmode': S.imp.mode=d.v; render(); break;
     case 'impgo': await commitImport(); break;
