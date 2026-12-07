@@ -2500,7 +2500,7 @@ function netPairs(list){
 /* ===== estado da interface ===== */
 const S={tab:'painel',p_emps:[],p_anos:[],multi:{emp:false,ano:false},d_open:false,dd:'imp',p_emp:'Todas',p_ano:'Todos',m_emp:'Porto Feliz',m_ano:2026,m_mes:11,m_q:'',
   d_sub:'resumo',d_from:null,d_to:null,d_status:'aberto',d_dev:'',d_cred:'',d_limit:120,d_sel:{},
-  f:{tipo:'D',ano:2026,mes:11,venc:'',pgto:'',desc:'',emps:{},banco:'',pos:'',obs:''},
+  f:{tipo:'D',ano:2026,mes:11,venc:'',pgto:'',desc:'',total:'',emps:{},banco:'',pos:'',obs:''},
   imp:{ano:2023,emp:'',mode:'smart',res:null,busy:false},
   del:{emps:[],anos:[],meses:[]},
   x:{emp:'Porto Feliz',ano:'2026',layout:'single',pdfEmp:'Porto Feliz',pdfAno:'2026',meses:[],pdfMeses:[]}};
@@ -2629,7 +2629,7 @@ function vLancar(){
    <div class="field"><label>Descrição</label><input class="inp" data-f="desc" list="dl-desc" placeholder="Ex.: ALUGUEL, REPASSE, LUZ…" value="${esc(f.desc)}" autocomplete="off"><datalist id="dl-desc">${kn.desc.map(d=>'<option value="'+esc(d)+'">').join('')}</datalist></div>
    <div class="field"><label>Empresas e valores</label>
      <div class="chips wrap">${EMPS.map(p=>'<button class="chip'+(f.emps[p]!=null?' on':'')+'" data-act="ftoggle" data-v="'+p+'"><span class="cd" style="background:'+COR[p]+'"></span>'+esc(p)+'</button>').join('')}</div>
-     ${sel.length?sel.map(p=>'<div style="display:flex;align-items:center;gap:10px;margin:6px 0"><span class="edot" style="background:'+COR[p]+'"></span><b style="width:104px;flex:none">'+esc(p)+'</b><input class="inp" data-fv="'+p+'" inputmode="decimal" placeholder="0,00" value="'+esc(f.emps[p])+'"></div>').join('')+(sel.length>1?'<button class="btn sm" data-act="fdivfirst" style="margin-top:6px">Dividir o primeiro valor para todas</button><button class="btn sm" data-act="fcopy" style="margin-top:8px">Copiar o 1º valor para todas</button>':''):'<div class="hint">Escolha uma ou mais empresas. Com mais de uma, cada uma recebe o seu valor (como nas colunas da planilha do Porto Feliz).</div>'}</div>
+     ${sel.length?sel.map(p=>'<div style="display:flex;align-items:center;gap:10px;margin:6px 0"><span class="edot" style="background:'+COR[p]+'"></span><b style="width:104px;flex:none">'+esc(p)+'</b><input class="inp" data-fv="'+p+'" inputmode="numeric" placeholder="0,00" value="'+esc(f.emps[p])+'"'+(f.sub&&sel.length>1&&p===sel[sel.length-1]?' readonly':'')+'></div>').join('')+(sel.length>1?'<div class="field" style="margin-top:10px"><label>Valor total da despesa</label><input class="inp" data-f="total" inputmode="numeric" placeholder="0,00" value="'+esc(f.total||'')+'"></div><div class="actions" style="flex-wrap:wrap"><button class="btn sm" data-act="fdivfirst">Dividir igualmente</button><button class="btn sm" data-act="fcopy">Copiar para todas</button><button class="btn sm'+(f.sub?' pri':'')+'" data-act="fsub">'+'Subtrair'+'</button></div><div class="hint warn" id="subwarn" style="'+(f.subErr?'':'display:none')+'">'+esc(f.subErr||'')+'</div><p class="sub" style="margin:6px 0 0">Digite o total acima. Em “Subtrair”, o que você digita numa cidade sai do total e o restante se divide igualmente entre as cidades ainda sem valor; a última fica com o que sobrar.</p>':''):'<div class="hint">Escolha uma ou mais empresas. Com mais de uma, cada uma recebe o seu valor (como nas colunas da planilha do Porto Feliz).</div>'}</div>
    <div class="g2"><div class="field"><label>Banco</label><input class="inp" data-f="banco" list="dl-banco" placeholder="Ex.: CORA PF" value="${esc(f.banco)}" autocomplete="off"><datalist id="dl-banco">${kn.banco.map(d=>'<option value="'+esc(d)+'">').join('')}</datalist></div>
     <div class="field"><label>Posição</label><select class="inp" data-f="pos">${selOpts([{v:'',l:'Em aberto'},{v:'PAGO',l:'PAGO'},{v:'OK',l:'OK'}],f.pos)}</select></div></div>
    <div class="hint" id="bankhint">${bankHint()}</div>
@@ -4281,16 +4281,30 @@ function render(tabChange){
   if(tabChange) window.scrollTo(0,0); else window.scrollTo(0,y);
   if(fid==='mq'){ const q=$('#mq'); if(q){ q.focus(); try{ q.setSelectionRange(fs,fs); }catch(e){} } }
 }
+function maskMoney(v){ const d=String(v==null?'':v).replace(/\D/g,'').replace(/^0+/,''); if(!d) return ''; return brlN(parseInt(d,10)/100); }
+function fSubCalc(){
+  const f=S.f, ks=Object.keys(f.emps), tot=parseMoney(f.total); f.subErr='';
+  if(ks.length<2||!f.sub) return;
+  if(!f.fixed) f.fixed={};
+  const last=ks[ks.length-1], fx=ks.filter(k=>k!==last&&f.fixed[k]), free=ks.filter(k=>fx.indexOf(k)<0);
+  if(!tot){ free.forEach(k=>{ f.emps[k]=''; }); return; }
+  const usado=Math.round(fx.reduce((a,k)=>a+parseMoney(f.emps[k]),0)*100), resto=Math.round(tot*100)-usado;
+  if(resto<0){ free.forEach(k=>{ f.emps[k]=''; }); f.subErr='Algo está errado: a soma dos valores ('+brl(usado/100)+') passa do total ('+brl(tot)+').'; return; }
+  const base=Math.floor(resto/free.length), sobra=resto-base*free.length;
+  free.forEach((k,i)=>{ f.emps[k]=brlN((base+(i===free.length-1?sobra:0))/100); });
+}
+function fSubShow(skip){ const f=S.f; if(!f.sub) return; Object.keys(f.emps).forEach(k=>{ if(k===skip) return; const i=document.querySelector('[data-fv="'+k+'"]'); if(i&&i!==document.activeElement) i.value=f.emps[k]||''; }); const w=$('#subwarn'); if(w){ w.textContent=f.subErr||''; w.style.display=f.subErr?'block':'none'; } }
 function splitTotal(tot){ const ks=Object.keys(S.f.emps), cents=Math.round(tot*100), base=Math.floor(cents/ks.length), rest=cents-base*ks.length; ks.forEach((k,i)=>{ S.f.emps[k]=brlN((base+(i<rest?1:0))/100); }); }
 function numish(s){ s=String(s==null?'':s).trim(); return s===''?null:(/^\d+$/.test(s)?parseInt(s,10):s); }
 function refreshHint(){ const h=$('#bankhint'); if(h) h.innerHTML=bankHint(); }
 async function saveForm(){
   const f=S.f, sel=Object.keys(f.emps).filter(p=>parseMoney(f.emps[p])>0);
+  if(f.sub&&f.subErr){ toast(f.subErr); return; }
   if(!f.desc.trim()){ toast('Informe a descrição.'); return; }
   if(!sel.length){ toast('Informe o valor de pelo menos uma empresa.'); return; }
   const g='m'+nextId();
   sel.forEach(p=>newEntry({emp:p,ano:+f.ano,mes:+f.mes,tipo:f.tipo,venc:numish(f.venc),pgto:null,desc:f.desc.trim(),valor:parseMoney(f.emps[p]),banco:bancoPara(f.banco.trim()||null,p),pos:f.pos||null,obs:f.obs.trim()||null,g:g}));
-  const n=sel.length; f.desc=''; f.obs=''; f.total=''; sel.forEach(p=>{ f.emps[p]=''; }); KNOWN=null;
+  const n=sel.length; f.desc=''; f.obs=''; f.total=''; f.sub=false; f.subErr=''; sel.forEach(p=>{ f.emps[p]=''; }); KNOWN=null;
   await commit(); toast(n>1?'Lançamento salvo em '+n+' empresas.':'Lançamento salvo.');
 }
 /* seleção múltipla: segurar numa cidade/ano */
@@ -4338,12 +4352,16 @@ document.addEventListener('click',async ev=>{
     case 'xmodel': openModelo(); break;
     case 'launchHere': S.f.ano=S.m_ano; S.f.mes=S.m_mes; if(S.m_emp!=='Todas'&&!Object.keys(S.f.emps).length) S.f.emps[S.m_emp]=''; S.tab='lancar'; render(true); break;
     case 'ftipo': S.f.tipo=d.v; render(); break;
-    case 'ftoggle': if(S.f.emps[d.v]!=null) delete S.f.emps[d.v]; else S.f.emps[d.v]=''; render(); break;
-    case 'fcopy': { const ks=Object.keys(S.f.emps), v=S.f.emps[ks[0]]; ks.forEach(k=>{ S.f.emps[k]=v; }); render(); toast('Primeiro valor copiado para '+ks.length+' empresas.'); break; }
+    case 'ftoggle': if(S.f.emps[d.v]!=null){ delete S.f.emps[d.v]; if(S.f.fixed) delete S.f.fixed[d.v]; } else S.f.emps[d.v]=''; if(Object.keys(S.f.emps).length<2) S.f.sub=false; fSubCalc(); render(); break;
+    case 'fcopy': { const ks=Object.keys(S.f.emps), tot=parseMoney(S.f.total), v=tot?brlN(tot):S.f.emps[ks[0]]; if(!v){ toast('Digite o valor total da despesa.'); break; } S.f.sub=false; S.f.subErr=''; ks.forEach(k=>{ S.f.emps[k]=v; }); render(); toast('Valor copiado para '+ks.length+' empresas.'); break; }
     case 'fdivfirst': {
-      const ks=Object.keys(S.f.emps), tot=parseMoney(S.f.emps[ks[0]]);
-      if(!tot){ toast('Digite o valor na primeira empresa da lista.'); break; }
-      splitTotal(tot); render(); toast('Primeiro valor dividido entre '+ks.length+' empresas.'); break; }
+      const ks=Object.keys(S.f.emps), tot=parseMoney(S.f.total)||parseMoney(S.f.emps[ks[0]]);
+      if(!tot){ toast('Digite o valor total da despesa.'); break; }
+      S.f.sub=false; S.f.subErr=''; splitTotal(tot); render(); toast('Valor dividido igualmente entre '+ks.length+' empresas.'); break; }
+    case 'fsub': {
+      const tot=parseMoney(S.f.total);
+      if(!S.f.sub&&!tot){ toast('Digite o valor total da despesa.'); break; }
+      S.f.sub=!S.f.sub; S.f.fixed={}; if(S.f.sub){ const ks=Object.keys(S.f.emps); ks.slice(0,-1).forEach(k=>{ if(parseMoney(S.f.emps[k])>0) S.f.fixed[k]=true; }); } fSubCalc(); render(); if(S.f.subErr) toast(S.f.subErr); break; }
     case 'fsave': await saveForm(); break;
     case 'dperiod': if(d.v==='all'){ S.d_from=null; S.d_to=null; } else { S.d_from=ym(+d.v,1); S.d_to=ym(+d.v,12); } S.d_limit=120; render(); break;
     case 'dpair': S.d_dev=d.dev; S.d_cred=d.cred; S.d_pair=null; S.d_sub='lista'; S.d_limit=120; render(true); break;
@@ -4382,8 +4400,9 @@ document.addEventListener('change',async ev=>{
 });
 document.addEventListener('input',ev=>{
   const t=ev.target, ds=t.dataset||{};
+  if(ds.f==='total'){ const m=maskMoney(t.value); t.value=m; S.f.total=m; fSubCalc(); fSubShow(); refreshHint(); return; }
   if(ds.f){ S.f[ds.f]=ds.n?+t.value:t.value; if(ds.f==='banco') refreshHint(); return; }
-  if(ds.fv){ S.f.emps[ds.fv]=t.value; refreshHint(); return; }
+  if(ds.fv){ const m=maskMoney(t.value); t.value=m; S.f.emps[ds.fv]=m; if(S.f.sub){ if(!S.f.fixed) S.f.fixed={}; if(m) S.f.fixed[ds.fv]=true; else delete S.f.fixed[ds.fv]; } fSubCalc(); fSubShow(ds.fv); refreshHint(); return; }
   if(t.id==='mq'){ S.m_q=t.value; render(); }
 });
 
