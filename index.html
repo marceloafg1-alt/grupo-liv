@@ -2462,7 +2462,7 @@ const DEFMAP={'CORA':OWN,'C6':OWN,'CORA PF':'Porto Feliz','C6 PF':'Porto Feliz',
 const SUF={PF:'Porto Feliz',P:'Piedade',C:'Cerquilho',S:'Sorocaba',I:'Itapetininga',M:'Marcelo',CNA:'CNA'};
 function normBank(b){
   let s=normTxt(b); if(!s) return '';
-  s=s.split(' ').filter(t=>t!=='CARTAO'&&t!=='CORTAO'&&t!=='CARTRAO').join(' ');
+  s=s.split(' ').filter(t=>t!=='BANCO'&&t!=='CARTAO'&&t!=='CORTAO'&&t!=='CARTRAO').join(' ');
   return ({'CORAC':'CORA C','COR PF':'CORA PF','CORA P F':'CORA PF'})[s]||s;
 }
 function mapOf(n){ if(Object.prototype.hasOwnProperty.call(CFG.bankMap,n)) return CFG.bankMap[n]; if(DEFMAP[n]!==undefined) return DEFMAP[n]; const m=n.match(/^(CORA|C6)\s+(PF|CNA|P|C|S|I|M)$/); return m?SUF[m[2]]:undefined; }
@@ -3668,7 +3668,7 @@ FERRAMENTAS DE LEITURA (use em "consultas"):
 - dividas {de?:devedor, para?:credor, ano?, situacao?:"aberto"|"pago"|"todas"}: quem deve a quem, saldo líquido por par e itens com id.
 - lembretes_listar {mes?, ano?, situacao?:"falta"|"feito"|"todas"}: lembretes do mês com id e situação.
 FERRAMENTAS QUE GRAVAM (use em "acoes"):
-- lancar {tipo, ano, mes, dia?, descricao, empresas?:[nomes], total? (dividido igualmente entre as empresas), valores?:{"Piedade":100,"Cerquilho":50} (valor de cada uma, use quando forem diferentes). Se o usuário disser um total e quanto uma empresa pagou, calcule o restante das outras e envie TODOS os valores em "valores" junto com "total" (o aplicativo confere se a soma bate), banco?, posicao?, obs?}. DÍVIDAS ENTRE EMPRESAS: o banco/cartão define quem pagou (a letra final é o dono: "Cora CNA" = CNA). Cada empresa que não é dona do banco passa a dever o valor dela ao dono, automaticamente; a empresa dona fica como paga. Se o usuário disser que uma empresa pagou parte pelo banco dela, coloque o banco e calcule o valor das outras (total menos o que o dono pagou) em "valores"; NÃO marque posicao como paga, senão a dívida some. O vencimento vai em "dia" (ex.: "10")
+- lancar {tipo, ano, mes, dia?, descricao, empresas?:[nomes], total? (dividido igualmente entre as empresas), valores?:{"Piedade":100,"Cerquilho":50} (valor de cada uma, use quando forem diferentes). Se o usuário disser um total e quanto uma empresa pagou, calcule o restante das outras e envie TODOS os valores em "valores" junto com "total" (o aplicativo confere se a soma bate), banco?, posicao?, obs?}. DÍVIDAS ENTRE EMPRESAS: o banco/cartão define quem pagou (a letra final é o dono: "Cora CNA" = CNA). Cada empresa que não é dona do banco passa a dever o valor dela ao dono, automaticamente; a empresa dona fica como paga. Se o usuário disser que uma empresa pagou parte pelo banco dela, coloque o banco e calcule o valor das outras (total menos o que o dono pagou) em "valores"; NÃO marque posicao como paga, senão a dívida some. O vencimento vai em "dia" (ex.: "10"). Escreva o banco só com o nome ("Cora CNA", sem a palavra "banco"). NUNCA trate isso como pagamento parcial nem escreva isso na observação: a conta toda está paga pelo dono do banco, e na "fala" diga apenas quanto cada empresa fica (ex.: "CNA 2.750,00 e Piedade 2.647,84, que passa a dever ao CNA"), sem dizer que ficou em aberto
 - editar_lancamento {id, campos:{descricao?,valor?,tipo?,mes?,ano?,empresa?,dia?,banco?,posicao?,obs?}} (descubra o id com buscar_lancamentos)
 - excluir_lancamento {id}
 - pagar_dividas {ids?:[...] ou filtro de?,para?,ano?, pago:true|false}
