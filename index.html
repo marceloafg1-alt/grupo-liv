@@ -3176,7 +3176,7 @@ function openModelo(){
     const m=MODEL; if(!m) return;
     m.rows.forEach(r=>{ if(r.cat!==PEND) CFG.catMap[r.key]=r.cat; else delete CFG.catMap[r.key]; });
     cfgDirty=true; persist();
-    const items=m.rows.slice().sort((a,b)=>modelDate(a.e).d-modelDate(b.e).d||byOrder(a.e,b.e)).map(r=>({cat:r.cat,y:r.e.ano,m:r.e.mes,d:modelDate(r.e).d,desc:r.e.desc,valor:Math.abs(r.e.valor)}));
+    const items=m.rows.slice().sort((a,b)=>modelDate(a.e).d-modelDate(b.e).d||byOrder(a.e,b.e)).map(r=>({cat:r.cat,y:r.e.ano,m:r.e.mes,d:modelDate(r.e).d,desc:(String(r.e.desc).replace(/\s*\([^)]*\)/g,'').replace(/\s+/g,' ').trim()||r.e.desc),valor:Math.abs(r.e.valor)}));
     close();
     try{ await exportModelo(items,m.emp,m.ano,m.mes); }catch(e){ toast('Não foi possível gerar o arquivo.'); }
   };
