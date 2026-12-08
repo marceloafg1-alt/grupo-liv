@@ -3633,7 +3633,7 @@ const LV_TELA=['abrir_aba','tema','mes_lembretes'];
 function lvDescribe(f,a){
   try{
     if(f==='lancar'){ const p=lvLancarPlan(a), ks=Object.keys(p.vals), tot=r2(ks.reduce((s,k)=>s+p.vals[k],0));
-      return {titulo:(p.tipo==='D'?'Despesa':'Entrada')+': '+p.desc,linhas:[MES[p.mes-1]+'/'+p.ano+(p.dia!=null?' · dia '+p.dia:'')+(p.banco?' · banco '+p.banco:'')+(p.pos?' · '+p.pos:''),ks.map(k=>k+' '+brl(p.vals[k])).join(' · ')+(ks.length>1?' (total '+brl(tot)+')':'')].concat(p.tipo==='D'&&p.banco?ks.filter(k=>{const o=ownerOf(p.banco,k);return o&&o!==k&&o!==IGN;}).map(k=>k+' passa a dever '+brl(p.vals[k])+' a '+ownerOf(p.banco,k)+' (banco '+p.banco+')').concat(ks.some(k=>ownerOf(p.banco,k)===undefined||ownerOf(p.banco,k)===null)?['Banco não reconhecido: defina o dono em Dados › Configurações para gerar a dívida.']:[]):[])}; }
+      return {titulo:(p.tipo==='D'?'Despesa':'Entrada')+': '+p.desc,linhas:[MES[p.mes-1]+'/'+p.ano+(p.dia!=null?' · dia '+p.dia:'')+(p.banco&&ks.some(k=>bancoPara(p.banco,k))?' · banco '+p.banco:'')+(p.pos?' · '+p.pos:''),ks.map(k=>k+' '+brl(p.vals[k])).join(' · ')+(ks.length>1?' (total '+brl(tot)+')':'')].concat(p.tipo==='D'&&p.banco?ks.filter(k=>{const o=ownerOf(p.banco,k);return o&&o!==k&&o!==IGN;}).map(k=>k+' passa a dever '+brl(p.vals[k])+' a '+ownerOf(p.banco,k)+' (banco '+p.banco+')').concat(ks.some(k=>ownerOf(p.banco,k)===undefined||ownerOf(p.banco,k)===null)?['Banco não reconhecido: defina o dono em Dados › Configurações para gerar a dívida.']:[]):[])}; }
     if(f==='editar_lancamento'){ const e=lvFind(a.id); return {titulo:'Alterar: '+e.desc,linhas:[e.emp+' · '+MES[e.mes-1]+'/'+e.ano+' · '+brl(e.valor),'Novo: '+Object.entries(a.campos||{}).map(([k,v])=>k+' = '+v).join(', ')]}; }
     if(f==='excluir_lancamento'){ const e=lvFind(a.id); return {titulo:'Excluir: '+e.desc,linhas:[e.emp+' · '+MES[e.mes-1]+'/'+e.ano+' · '+brl(e.valor)]}; }
     if(f==='pagar_dividas'){ const l=lvDividasAlvo(a), pg=a.pago!==false; if(!l.length) throw new Error('Nenhuma dívida encontrada com esse filtro.'); return {titulo:(pg?'Marcar como pagas: ':'Reabrir: ')+l.length+' dívidas',linhas:[brl(r2(l.reduce((s,d)=>s+d.v,0)))+' · '+Array.from(new Set(l.map(d=>d.dev+' → '+d.cred))).slice(0,4).join(', ')]}; }
@@ -3668,7 +3668,7 @@ FERRAMENTAS DE LEITURA (use em "consultas"):
 - dividas {de?:devedor, para?:credor, ano?, situacao?:"aberto"|"pago"|"todas"}: quem deve a quem, saldo líquido por par e itens com id.
 - lembretes_listar {mes?, ano?, situacao?:"falta"|"feito"|"todas"}: lembretes do mês com id e situação.
 FERRAMENTAS QUE GRAVAM (use em "acoes"):
-- lancar {tipo, ano, mes, dia?, descricao, empresas?:[nomes], total? (dividido igualmente entre as empresas), valores?:{"Piedade":100,"Cerquilho":50} (valor de cada uma, use quando forem diferentes). Se o usuário disser um total e quanto uma empresa pagou, calcule o restante das outras e envie TODOS os valores em "valores" junto com "total" (o aplicativo confere se a soma bate), banco?, posicao?, obs?}. DÍVIDAS ENTRE EMPRESAS: o banco/cartão define quem pagou (a letra final é o dono: "Cora CNA" = CNA). Cada empresa que não é dona do banco passa a dever o valor dela ao dono, automaticamente; a empresa dona fica como paga. Se o usuário disser que uma empresa pagou parte pelo banco dela, coloque o banco e calcule o valor das outras (total menos o que o dono pagou) em "valores"; NÃO marque posicao como paga, senão a dívida some. O vencimento vai em "dia" (ex.: "10"). Escreva o banco só com o nome ("Cora CNA", sem a palavra "banco"). NUNCA trate isso como pagamento parcial. Não preencha "obs" por conta própria (nem com quem pagou quanto): só use "obs" quando o usuário pedir uma observação e então escreva o que ele pediu. Também: a conta toda está paga pelo dono do banco, e na "fala" diga apenas quanto cada empresa fica (ex.: "CNA 2.750,00 e Piedade 2.647,84, que passa a dever ao CNA"), sem dizer que ficou em aberto
+- lancar {tipo, ano, mes, dia?, descricao, empresas?:[nomes], total? (dividido igualmente entre as empresas), valores?:{"Piedade":100,"Cerquilho":50} (valor de cada uma, use quando forem diferentes). Se o usuário disser um total e quanto uma empresa pagou, calcule o restante das outras e envie TODOS os valores em "valores" junto com "total" (o aplicativo confere se a soma bate), banco?, posicao?, obs?}. DÍVIDAS ENTRE EMPRESAS: o banco/cartão define quem pagou (a letra final é o dono: "Cora CNA" = CNA). Cada empresa que não é dona do banco passa a dever o valor dela ao dono, automaticamente; a empresa dona fica como paga. Se o usuário disser que uma empresa pagou parte pelo banco dela, coloque o banco e calcule o valor das outras (total menos o que o dono pagou) em "valores"; NÃO marque posicao como paga, senão a dívida some. O vencimento vai em "dia" (ex.: "10"). Se a despesa for só de uma empresa e ela for a dona do banco (ex.: só o CNA com "Cora CNA"), NÃO informe banco. Escreva o banco só com o nome ("Cora CNA", sem a palavra "banco"). NUNCA trate isso como pagamento parcial. Não preencha "obs" por conta própria (nem com quem pagou quanto): só use "obs" quando o usuário pedir uma observação e então escreva o que ele pediu. Também: a conta toda está paga pelo dono do banco, e na "fala" diga apenas quanto cada empresa fica (ex.: "CNA 2.750,00 e Piedade 2.647,84, que passa a dever ao CNA"), sem dizer que ficou em aberto
 - editar_lancamento {id, campos:{descricao?,valor?,tipo?,mes?,ano?,empresa?,dia?,banco?,posicao?,obs?}} (descubra o id com buscar_lancamentos)
 - excluir_lancamento {id}
 - pagar_dividas {ids?:[...] ou filtro de?,para?,ano?, pago:true|false}
@@ -3776,7 +3776,8 @@ function lvExecHTML(){ return LU.exec?'<div class="lvexec">'+LU.exec.map(o=>'<p 
 
 /* ---------- folhas (sheets) ---------- */
 function lvOpen(name){ LU.sheet=name; if(name==='ia'){ LU.err=''; } lvDraw(); const t=$('#lvtxt'); if(name==='ia'&&t) setTimeout(()=>t.focus(),60); }
-function lvClose(){ if(LU.dict) lvDitarStop(); LU.sheet=null; lvDraw(); }
+function lvLimpar(){ if(LU.dict) lvDitarStop(); LU.text=''; LU.files=[]; LU.res=null; LU.exec=null; LU.err=''; LVP=[]; LVH=[]; }
+function lvClose(){ if(LU.dict) lvDitarStop(); if(LU.sheet==='ia') lvLimpar(); LU.sheet=null; lvDraw(); }
 function lvSw(k,on){ return '<button class="lvsw'+(on?' on':'')+'" role="switch" aria-checked="'+(!!on)+'" data-lv="tgl" data-k="'+k+'"><i></i></button>'; }
 function lvUsoHTML(){
   const log=(LV.usage.log||[]), ini=new Date(); ini.setDate(1); ini.setHours(0,0,0,0); const m=log.filter(x=>x.t>=ini.getTime());
@@ -3801,6 +3802,7 @@ function lvSheetHTML(){
      ${r&&r.fala?'<div class="lvres"><p class="lvans">'+esc(r.fala).replace(/\n/g,'<br>')+'</p>'+(r.tabela?lvTabela(r.tabela):'')+'</div>':''}
      ${LU.err?'<p class="lvbad">'+esc(LU.err)+'</p>':''}${lvExecHTML()}${lvProps()}
      <button class="lvbig" data-lv="ask" ${busy?'disabled':''}>${busy?'Lendo…':'Ler com a IA'}</button>
+     ${(r||LVP.length||LU.exec||LU.err||LU.text||LU.files.length)&&!busy?'<button class="lvcancel" data-lv="limpar" style="width:100%;margin:8px 0">Limpar tudo</button>':''}
      <div class="lvfoot"><button class="lvcancel" data-lv="close">Cancelar</button><button class="lvgo" data-lv="runsel" ${LVP.some(p=>p.sel&&!p.d.erro)&&!busy?'':'disabled'}>Lançar selecionados</button></div>`;
   } else if(s==='voz'){
     const vz=lvVoices(), semSR=!SRC;
@@ -3921,6 +3923,7 @@ function bindLv(r){
       case 'cardx': LU.card=false; vzStop(); lvDraw(); break;
       case 'open': lvOpen(d.v); break;
       case 'close': lvClose(); break;
+      case 'limpar': lvLimpar(); lvDraw(); break;
       case 'navtgl': { const id=d.v, i=FGC.nav.indexOf(id); if(i>=0){ if(FGC.nav.length<=2){ toast('Deixe pelo menos 2 itens na barra.'); break; } FGC.nav.splice(i,1); } else { if(FGC.nav.length>=6){ toast('A barra aceita no máximo 6 botões.'); break; } FGC.nav.push(id); } fgcSave(); fgcNav(); lvDrawS(); break; }
       case 'navreset': FGC.nav=FGC_NAV0.slice(); fgcSave(); fgcNav(); lvDrawS(); break;
       case 'gotab': S.tab=d.v; lvClose(); render(true); break;
