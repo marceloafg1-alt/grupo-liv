@@ -3102,6 +3102,8 @@ async function resetAll(){
 /* ===== EXPORTAR O MÊS NO MODELO "DESPESAS" ===== */
 const TIPOS=["Transfêrencia entre contas da empresa", "Cursos e treinamentos", "Correios", "Seguros de bens", "Pendente de Seleção", "Alugueis e condomínios", "Despesas de viagens", "Água e esgoto", "Pró-Labore", "Limpeza e conservação", "Locação de Veículos", "Pagamentos não relacionados à empresa", "Depreciações", "Manutenção de máquinas/equipamentos/utensílios", "Fretes e cargas", "Manutenção e reparo do imóvel", "Telefone e internet", "DAS", "Combustíveis e lubrificantes", "Publicidade e propaganda", "Energia elétrica", "Folha de Pagamento", "INSS", "Fornecedores", "Lanches, refeições, copa e cozinha", "Material de expediente", "Locação de máquinas e equipamentos", "Distribuição de Lucros", "Manutenção de veículos", "Serviços profissionais", "Outras Despesas", "Taxas", "FGTS", "Segurança e vigilância"], PEND='Pendente de Seleção';
 const CAT_RULES=[
+ /* Palavras-chave do Marcelo: têm prioridade sobre as outras regras (o parêntese continua vindo antes) */
+ ['Publicidade e propaganda',/PUBLICID|PUBLICIT|PROPAGANDA|MARKETING|MERCHAN|PATROCIN|FACE ?BOOK|GOOGLE|INSTAGRAM|ANUNCI|\bMETA\b|TRAFEGO/],
  ['Despesas de viagens',/VIAGE|HOTEL|PASSAGEM|HOSPED/],
  ['Folha de Pagamento',/VALE (ALIMENT|TRANSP|REFEI)|FOLHA|SALARIO|FERIAS|\b13\b|13[OA]|DECIMO|RESCIS|RECIS|COMISS|PREMIO|ENEM/],
  ['Pró-Labore',/PRO-?LABORE|PRO LABORE/],
@@ -3127,7 +3129,6 @@ const CAT_RULES=[
  ['Correios',/CORREIO|SEDEX/],
  ['Limpeza e conservação',/LIMPEZA|FAXINA|CONSERVA/],
  ['Cursos e treinamentos',/CURSO|TREINAMENTO|MENTORIA|CAPACITA/],
- ['Publicidade e propaganda',/PUBLIC|PROPAGANDA|MARKETING|ANUNCI|PATROCIN|FACEBOOK|\bMETA\b|TRAFEGO/],
  ['Material de expediente',/MATERIAL|EXPEDIENTE|PAPELARIA|CANETA|TONER|IMPRESS/],
  ['Serviços profissionais',/SERVICO|PROFISSION|CONSULT|ASSESS|CONTAD|CONTABIL|ADVOG|CNAE|MEDICINA DO TRABALHO|EXAME|CERTIFICADO/],
  ['Fornecedores',/FORNECEDOR|MERCADORIA|INSUMO/],
@@ -3172,6 +3173,9 @@ function openModelo(){
     const s=ev.target.closest('[data-mi]'); if(!s) return; const i=+s.dataset.mi, r=MODEL.rows[i];
     MODEL.rows.forEach((x,j)=>{ if(x.key===r.key){ x.cat=s.value; x.src='user'; const sel=$('[data-mi="'+j+'"]',bg); if(sel) sel.value=s.value; const b=$('#mb'+j,bg); if(b) b.textContent=SRC_TXT.user; } });
     upd();
+    /* memoriza na hora (vale para todas as cidades), mesmo que a planilha não seja baixada */
+    if(s.value!==PEND) CFG.catMap[r.key]=s.value; else delete CFG.catMap[r.key];
+    cfgDirty=true; persist();
   });
   $('#m_go',bg).onclick=async()=>{
     const m=MODEL; if(!m) return;
