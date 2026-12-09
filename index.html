@@ -4606,7 +4606,7 @@ function initTheme(){ let m='auto'; try{ m=localStorage.getItem('fg_theme')||'au
 function initIcons(){ $$('[data-ic]').forEach(el=>{ el.innerHTML=ic(el.dataset.ic,+el.dataset.s||22,+el.dataset.w||2); }); }
 function init(){
   initIcons();
-  rebuild(); S.m_ano=LAST.ano; S.m_mes=LAST.mes; S.f.ano=LAST.ano; S.f.mes=LAST.mes; S.imp.ano=2023;
+  rebuild(); S.m_ano=LAST.ano; S.m_mes=LAST.mes; { const _h=new Date(); S.f.ano=_h.getFullYear(); S.f.mes=_h.getMonth()+1; S.f.venc=String(_h.getDate()); } S.imp.ano=2023;
   initTheme(); fgcInit(); render(true); livInit();
   initStore().then(()=>{ rebuild(); render(); }).catch(()=>{ setSync('local'); });
 }
