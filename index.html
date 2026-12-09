@@ -2933,6 +2933,7 @@ function layoutRows(m){
   m.ent.forEach(x=>add('ent',x)); while(r<6+5) { r++; rows.push({r:r,kind:'blank',vals:m.emps.map(()=>null),total:tot}); }
   r++; rows.push({r:r,kind:'te',vals:m.emps.map(()=>null),desc:'TOTAL ENTRADAS',total:tot});
   m.dsp.forEach(x=>add('dsp',x));
+  for(let k=0;k<4;k++){ r++; rows.push({r:r,kind:'blank',vals:m.emps.map(()=>null),total:tot}); }   /* 4 linhas vazias: o total do mês fica 5 linhas depois do último lançamento */
   r++; const sums=m.emps.map((_,i)=>r2(rows.filter(q=>q.kind==='ent'||q.kind==='dsp').reduce((a,q)=>a+(q.vals[i]||0),0)));
   rows.push({r:r,kind:'sum',vals:sums,desc:'TOTAL DO MÊS',total:null});
   return {rows:rows,teRow:rows.find(q=>q.kind==='te').r,sumRow:r};
