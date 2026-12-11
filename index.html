@@ -3183,24 +3183,8 @@ function openModelo(){
     cfgDirty=true; persist();
     const items=m.rows.slice().sort((a,b)=>modelDate(a.e).d-modelDate(b.e).d||byOrder(a.e,b.e)).map(r=>({cat:r.cat,y:r.e.ano,m:r.e.mes,d:modelDate(r.e).d,desc:(String(r.e.desc).replace(/\s*\([^)]*\)/g,'').replace(/\s+/g,' ').trim()||r.e.desc),valor:Math.abs(r.e.valor)}));
     close();
-    const grouped=agruparModelo(items);
-    try{ await exportModelo(grouped,m.emp,m.ano,m.mes); }catch(e){ toast('Não foi possível gerar o arquivo.'); }
+    try{ await exportModelo(items,m.emp,m.ano,m.mes); }catch(e){ toast('Não foi possível gerar o arquivo.'); }
   };
-}
-/* junta no mesmo lançamento itens do mesmo propósito (ex.: Salário Jaqueline + Adiantamento 13º Jaqueline) */
-function agruparModelo(items){
-  const GEN=/^(SALARIO|SALARIOS|ADIANTAMENTO|ADIANT|13|13O|13A|DECIMO|TERCEIRO|FERIAS|RESCISAO|PARCELA|DE|DO|DA|DOS|DAS|E|O|A|1|2)$/;
-  const keyOf=it=>{ const t=normTxt(it.desc).replace(/[º°]/g,'').replace(/\b\d+\s*\/\s*\d+\b/g,' ').split(/[^A-Z0-9]+/).filter(w=>w&&!GEN.test(w)); return t.length?it.cat+'|'+t.join(' '):null; };
-  const out=[], seen=new Map();
-  items.forEach(it=>{
-    const k=keyOf(it); if(!k){ out.push(Object.assign({},it)); return; }
-    const g=seen.get(k);
-    if(!g){ const n=Object.assign({},it,{parts:[it.desc]}); seen.set(k,n); out.push(n); return; }
-    g.valor=r2(g.valor+it.valor); g.parts.push(it.desc);
-    if(it.d<g.d) g.d=it.d;
-  });
-  out.forEach(o=>{ if(o.parts&&o.parts.length>1) o.desc=o.parts.filter((x,i,a)=>a.indexOf(x)===i).join(' + '); delete o.parts; });
-  return out;
 }
 async function exportModelo(items,emp,ano,mes){
   if(!window.ExcelJS){ toast('A biblioteca de planilhas não carregou. Verifique a conexão e recarregue.'); return; }
