@@ -2499,7 +2499,7 @@ function netPairs(list){
 }
 
 /* ===== estado da interface ===== */
-const S={tab:'painel',p_emps:[],p_anos:[],multi:{emp:false,ano:false},d_open:false,dd:'imp',p_emp:'Todas',p_ano:'Todos',m_emp:'Porto Feliz',m_ano:2026,m_mes:11,m_q:'',
+const S={tab:'painel',p_view:'res',p_repd:'todas',p_emps:[],p_anos:[],multi:{emp:false,ano:false},d_open:false,dd:'imp',p_emp:'Todas',p_ano:'Todos',m_emp:'Porto Feliz',m_ano:2026,m_mes:11,m_q:'',
   d_sub:'resumo',d_from:null,d_to:null,d_status:'aberto',d_dev:'',d_cred:'',d_limit:120,d_sel:{},
   f:{tipo:'D',ano:2026,mes:11,venc:'',pgto:'',desc:'',total:'',emps:{},banco:'',pos:'',obs:''},
   imp:{ano:2023,emp:'',mode:'smart',res:null,busy:false},
@@ -2534,9 +2534,34 @@ function mchips(kind,all,sel,dot){
     h+='<button class="chip mc'+(on?' on':'')+'" data-act="mc" data-mc="'+kind+'" data-v="'+esc(v)+'">'+(multi&&on?'<b class="ord">'+(k+1)+'</b>':(dot&&COR[v]?'<span class="cd" style="background:'+COR[v]+'"></span>':''))+esc(v)+'</button>'; });
   return h+'</div>';
 }
+function pvSeg(){ return '<div class="seg" style="margin-bottom:12px"><button class="'+(S.p_view==='rep'?'':'on')+'" data-act="set" data-k="p_view" data-v="res">Resumo</button><button class="'+(S.p_view==='rep'?'on':'')+'" data-act="set" data-k="p_view" data-v="rep">Entradas repetidas</button></div>'; }
+function repGroups(list,emp){
+  const m=new Map();
+  for(const e of list){ if(e.emp!==emp||e.tipo!=='E') continue; const c=Math.round(e.valor*100); if(c<=0) continue; let g=m.get(c); if(!g){ g={v:c/100,items:[]}; m.set(c,g); } g.items.push(e); }
+  return Array.from(m.values()).filter(g=>g.items.length>1).map(g=>{
+    const items=g.items.slice().sort((a,b)=>ym(a.ano,a.mes)-ym(b.ano,b.mes)||byOrder(a,b)), mk=new Set(items.map(e=>ym(e.ano,e.mes))), dk=new Set(items.map(e=>descKey(e.desc)));
+    const uniq=[], seen=new Set(); items.forEach(e=>{ const k=ym(e.ano,e.mes); if(!seen.has(k)){ seen.add(k); uniq.push({ano:e.ano,mes:e.mes}); } });
+    const descs=[], ds=new Set(); items.forEach(e=>{ const k=descKey(e.desc); if(!ds.has(k)){ ds.add(k); descs.push(e.desc); } });
+    return {v:g.v,n:items.length,nMeses:mk.size,mesmoMes:mk.size<items.length,mesmaDesc:dk.size===1,meses:uniq,descs:descs};
+  }).sort((a,b)=>b.n-a.n||b.v-a.v);
+}
+function vRepetidas(sel,selA,ys,emps,list){
+  const only=S.p_repd==='desc', blocks=emps.map(p=>({p:p,g:repGroups(list,p).filter(g=>!only||g.mesmaDesc)})).filter(b=>b.g.length);
+  const totG=blocks.reduce((a,b)=>a+b.g.length,0), totE=blocks.reduce((a,b)=>a+b.g.reduce((x,g)=>x+g.n,0),0), nEnt=list.filter(e=>e.tipo==='E').length;
+  const cards=blocks.map(b=>'<div class="card"><h2><span class="edot" style="background:'+COR[b.p]+'"></span> '+esc(b.p)+'</h2><p class="sub">'+b.g.length+' valores repetidos'+(b.g.length>80?' (mostrando os 80 que mais se repetem)':'')+'</p>'+b.g.slice(0,80).map(g=>'<div style="padding:10px 0;border-top:1px solid var(--line,rgba(0,0,0,.08))"><div style="display:flex;gap:10px;align-items:baseline;flex-wrap:wrap"><b class="good" style="font-size:15px">'+brl(g.v)+'</b><span class="muted">'+g.n+'× em '+g.nMeses+(g.nMeses===1?' mês':' meses')+'</span>'+(g.mesmoMes?'<span class="badge open">Repetida no mesmo mês</span>':'')+(g.mesmaDesc?'<span class="badge ok">Mesma descrição</span>':'<span class="badge">Descrições diferentes</span>')+'</div><div class="muted" style="font-size:12px;margin:4px 0 6px;overflow-wrap:anywhere">'+g.descs.slice(0,4).map(esc).join(' · ')+(g.descs.length>4?' · +'+(g.descs.length-4):'')+'</div><div>'+rangesOf(g.meses).map(r=>'<span class="pill">'+esc(r)+'</span>').join('')+'</div></div>').join('')+'</div>').join('');
+  return H`
+  ${pvSeg()}
+  ${mchips('emp',EMPS,sel,true)}
+  ${mchips('ano',ys,selA,false)}
+  <div class="card"><h2>Entradas repetidas</h2><p class="sub">Entradas com o mesmo valor em meses seguidos, em meses separados ou duas vezes no mesmo mês, para você conferir se algum lançamento foi feito errado. Valor igual nem sempre é erro, como um aluguel fixo.</p>
+   <div class="seg"><button class="${only?'':'on'}" data-act="set" data-k="p_repd" data-v="todas">Qualquer descrição</button><button class="${only?'on':''}" data-act="set" data-k="p_repd" data-v="desc">Só mesma descrição</button></div>
+   <div class="hint" style="margin-top:10px">${totG?'<b>'+totG+' valores repetidos</b> ('+totE+' de '+nEnt+' entradas) no filtro escolhido.':'Nenhuma entrada repetida neste filtro.'}</div></div>
+  ${cards}`;
+}
 function vPainel(){
   const sel=S.p_emps, selA=S.p_anos, ys=years(), emps=sel.length?sel:EMPS, anoAll=selA.length===0;
   const list=ALL.filter(e=>emps.indexOf(e.emp)>=0&&(anoAll||selA.indexOf(e.ano)>=0));
+  if(S.p_view==='rep') return vRepetidas(sel,selA,ys,emps,list);
   const t=totals(list);
   const dl=debtList({status:'aberto'}).filter(d=>anoAll||selA.indexOf(d.e.ano)>=0);
   let debtV,debtS,debtL;
@@ -2556,6 +2581,7 @@ function vPainel(){
   if(emps.length>1){ const rows=emps.map(p=>({p:p,s:totals(list.filter(e=>e.emp===p)).desp})), mx=Math.max(1,...rows.map(r=>r.s));
     porEmp='<div class="card"><h2>Despesas por empresa</h2><p class="sub">Total no período selecionado'+(sel.length>1?', na ordem da sua seleção':'')+'</p>'+rows.map(r=>'<div class="barrow"><div class="n"><span class="edot" style="background:'+COR[r.p]+'"></span> '+esc(r.p)+'</div><div class="b"><div class="bar"><i style="width:'+(100*r.s/mx)+'%;background:'+COR[r.p]+'"></i></div></div><div class="x">'+brl(r.s)+'</div></div>').join('')+'</div>'; }
   return H`
+  ${pvSeg()}
   ${mchips('emp',EMPS,sel,true)}
   ${mchips('ano',ys,selA,false)}
   <div class="muted" style="font-size:11.5px;margin:-2px 4px 12px">${S.multi.emp||S.multi.ano?'Seleção múltipla: toque para incluir ou tirar. Toque em “'+(S.multi.emp?'Todas':'Todos')+'” para limpar.':'Dica: segure uma cidade ou um ano para escolher vários.'}</div>
