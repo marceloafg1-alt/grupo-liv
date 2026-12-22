@@ -2619,7 +2619,7 @@ function vMeses(){
   const mx=Math.max(1,...MES.map((_,i)=>totals(monthEntries(emp,ano,i+1)).desp));
   const mtot=[];
   for(let m=1;m<=12;m++){ const t=totals(monthEntries(emp,ano,m)); ac=r2(ac+t.saldo); mtot.push(t);
-    const n0=x=>(x<0?'-':'')+Math.round(Math.abs(x)).toLocaleString('pt-BR');
+    const n0=brl;
     rows+='<tr class="clk'+(m===mes?' sel':'')+'" data-act="set" data-k="m_mes" data-v="'+m+'" data-n="1"><td><b><span class="mf">'+MES[m-1]+'</span><span class="ms">'+M3[m-1][0].toUpperCase()+M3[m-1].slice(1)+'</span></b></td>'+(t.n?'<td class="'+(t.ent?'good':'warn')+'">'+n0(t.ent)+'</td><td class="bad">'+n0(t.desp)+'</td><td class="'+(t.saldo<0?'bad':'good')+'">'+n0(t.saldo)+'</td><td>'+n0(ac)+'</td>':'<td class="z">·</td><td class="z">·</td><td class="z">·</td><td class="z">·</td>')+'</tr>'; }
   const yt=totals(ALL.filter(e=>(emp==='Todas'||e.emp===emp)&&e.ano===ano));
   const list=monthEntries(emp,ano,mes), q=normTxt(S.m_q);
@@ -2688,7 +2688,7 @@ function periodBar(){
   return H`<div class="card" style="padding:12px 14px">
    <div class="fhead">${chips('d_status',[{v:'aberto',l:'Em aberto'},{v:'pago',l:'Pagas'},{v:'todas',l:'Todas'}],S.d_status)}</div>
    <div class="fhead"><div class="chips"><button class="chip${S.d_from==null&&S.d_to==null?' on':''}" data-act="dperiod" data-v="all">Tudo</button>${ys.map(y=>'<button class="chip'+(S.d_from===ym(y,1)&&S.d_to===ym(y,12)?' on':'')+'" data-act="dperiod" data-v="'+y+'">'+y+'</button>').join('')}</div></div>
-   ${pair}<button class="btn sm full" data-act="dopen">${S.d_open?'Ocultar filtros '+ic('up',15):'Mais filtros e exportar '+ic('chev',15)}</button>${adv}</div>`;
+   ${pair}<button class="btn sm full" data-act="dclrall" style="margin-bottom:8px">Limpar filtros</button><button class="btn sm full" data-act="dopen">${S.d_open?'Ocultar filtros '+ic('up',15):'Mais filtros e exportar '+ic('chev',15)}</button>${adv}</div>`;
 }
 function vDividas(){
   const f=dFilter(), list=debtList(f), tot=sumV(list), sub=S.d_sub;
@@ -4426,6 +4426,7 @@ document.addEventListener('click',async ev=>{
     case 'dpair2': S.d_pair=[d.a,d.b]; S.d_dev=''; S.d_cred=''; S.d_sub='lista'; S.d_limit=120; render(true); break;
     case 'dopen': S.d_open=!S.d_open; render(); break;
     case 'dclearpair': S.d_pair=null; render(); break;
+    case 'dclrall': S.d_status='aberto'; S.d_from=null; S.d_to=null; S.d_dev=''; S.d_cred=''; S.d_pair=null; S.d_limit=120; render(); break;
     case 'dsel': if(el.checked) S.d_sel[d.id]=1; else delete S.d_sel[d.id]; render(); break;
     case 'dselall': shownDebts().forEach(x=>{ S.d_sel[x.id]=1; }); render(); break;
     case 'dpay': case 'dreopen': { const ids=Object.keys(S.d_sel); ids.forEach(id=>editEntry(id,{pos:a==='dpay'?'PAGO':null})); S.d_sel={}; await commit(); toast(ids.length+(a==='dpay'?' marcadas como pagas.':' reabertas.')); break; }
