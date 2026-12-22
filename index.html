@@ -2495,10 +2495,11 @@ function buildDebts(){
   }
   DEBTS={list:list,unk:unk,map:new Map(list.map(d=>[d.id,d]))}; return DEBTS;
 }
+const dvIn=(v,x)=>!v||(Array.isArray(v)?!v.length||v.indexOf(x)>=0:v===x);
 function debtList(f){
   if(!DEBTS) buildDebts();
   f=f||{}; const a=f.from!=null?f.from:-1e9, b=f.to!=null?f.to:1e9;
-  return DEBTS.list.filter(d=>{ const y=ym(d.e.ano,d.e.mes); return y>=a&&y<=b&&(!f.dev||d.dev===f.dev)&&(!f.cred||d.cred===f.cred)&&(!f.emp||d.dev===f.emp||d.cred===f.emp)&&(!f.pair||(d.dev===f.pair[0]&&d.cred===f.pair[1])||(d.dev===f.pair[1]&&d.cred===f.pair[0]))&&(f.status==='todas'||!f.status||(f.status==='aberto'?!d.pago:d.pago)); });
+  return DEBTS.list.filter(d=>{ const y=ym(d.e.ano,d.e.mes); return y>=a&&y<=b&&dvIn(f.dev,d.dev)&&dvIn(f.cred,d.cred)&&(!f.emp||d.dev===f.emp||d.cred===f.emp)&&(!f.pair||(d.dev===f.pair[0]&&d.cred===f.pair[1])||(d.dev===f.pair[1]&&d.cred===f.pair[0]))&&(f.status==='todas'||!f.status||(f.status==='aberto'?!d.pago:d.pago)); });
 }
 function debtOf(entry){ if(!DEBTS) buildDebts(); return DEBTS.map.get(entry.id); }
 function matrix(list){ const m={}; for(const d of list){ const k=d.dev+'|'+d.cred; m[k]=r2((m[k]||0)+d.v); } return m; }
@@ -2514,7 +2515,7 @@ function netPairs(list){
 
 /* ===== estado da interface ===== */
 const S={tab:'painel',p_view:'res',p_repd:'todas',p_emps:[],p_anos:[],multi:{emp:false,ano:false},d_open:false,dd:'imp',p_emp:'Todas',p_ano:'Todos',m_emp:'Porto Feliz',m_ano:2026,m_mes:11,m_q:'',
-  d_sub:'resumo',d_from:null,d_to:null,d_status:'aberto',d_dev:'',d_cred:'',d_limit:120,d_sel:{},
+  d_sub:'resumo',d_from:null,d_to:null,d_status:'aberto',d_dev:[],d_cred:[],d_limit:120,d_sel:{},
   f:{tipo:'D',ano:2026,mes:11,venc:'',pgto:'',desc:'',total:'',emps:{},banco:'',pos:'',obs:''},
   imp:{ano:2023,emp:'',mode:'smart',res:null,busy:false},
   del:{emps:[],anos:[],meses:[]},
@@ -2679,15 +2680,17 @@ function vLancar(){
   <div class="card"><h2>Lançados por você</h2><p class="sub">Toque para corrigir ou excluir.</p><div class="list">${mine.length?mine.map(e=>entryRow(e,true)+'').join(''):'<div class="empty">Seus lançamentos manuais e importados aparecem aqui.</div>'}</div></div>`;
 }
 /* ===== DÍVIDAS ===== */
-function dFilter(){ return {from:S.d_from,to:S.d_to,status:S.d_status,dev:S.d_dev||null,cred:S.d_cred||null,pair:S.d_pair||null}; }
+function dFilter(){ return {from:S.d_from,to:S.d_to,status:S.d_status,dev:S.d_dev.length?S.d_dev:null,cred:S.d_cred.length?S.d_cred:null,pair:S.d_pair||null}; }
 function shownDebts(){ return debtList(dFilter()).sort((a,b)=>ym(b.e.ano,b.e.mes)-ym(a.e.ano,a.e.mes)||a.e.o-b.e.o).slice(0,S.d_limit); }
+function dvChips(k,all){ const sel=S[k]; return '<div class="chips wrap"><button class="chip'+(sel.length?'':' on')+'" data-act="dvclr" data-k="'+k+'">'+(k==='d_dev'?'Todas':'Todos')+'</button>'+all.map(p=>{ const on=sel.indexOf(p)>=0; return '<button class="chip'+(on?' on':'')+'" data-act="dvtog" data-k="'+k+'" data-v="'+esc(p)+'">'+(COR[p]&&!on?'<span class="cd" style="background:'+COR[p]+'"></span>':'')+esc(p)+'</button>'; }).join('')+'</div>'; }
 function periodBar(){
   const ys=years(), fa=S.d_from!=null?Math.floor(S.d_from/12):'', fm=S.d_from!=null?S.d_from%12+1:1, ta=S.d_to!=null?Math.floor(S.d_to/12):'', tm=S.d_to!=null?S.d_to%12+1:12;
   const yo=cur=>selOpts([{v:'',l:'—'}].concat(ys.map(y=>({v:y,l:y}))),cur), mo=cur=>selOpts(M3.map((m,i)=>({v:i+1,l:m[0].toUpperCase()+m.slice(1)})),cur);
   const pair=S.d_pair?'<div class="hint" style="display:flex;align-items:center;gap:10px"><span style="flex:1">Só o par <b>'+esc(S.d_pair[0])+'</b> × <b>'+esc(S.d_pair[1])+'</b></span><button class="btn sm" data-act="dclearpair">Limpar</button></div>':'';
   const adv=S.d_open?H`<div class="g2" style="margin-top:6px"><div><label class="h3" style="display:block;margin-top:0">De</label><div class="g2"><select class="inp sm" id="dfm">${mo(fm)}</select><select class="inp sm" id="dfa">${yo(fa)}</select></div></div>
    <div><label class="h3" style="display:block;margin-top:0">Até</label><div class="g2"><select class="inp sm" id="dtm">${mo(tm)}</select><select class="inp sm" id="dta">${yo(ta)}</select></div></div></div>
-   <div class="g2" style="margin-top:10px"><select class="inp sm" data-bind="d_dev"><option value="">Quem deve: todas</option>${selOpts(EMPS,S.d_dev)}</select><select class="inp sm" data-bind="d_cred"><option value="">A quem deve: todos</option>${selOpts(CREDS,S.d_cred)}</select></div>
+   <div class="h3" style="margin-top:12px">Quem deve <span class="muted" style="font-weight:500">(pode marcar mais de uma)</span></div>${dvChips('d_dev',EMPS)}
+   <div class="h3">A quem deve <span class="muted" style="font-weight:500">(pode marcar mais de um)</span></div>${dvChips('d_cred',CREDS)}
    <div class="actions" style="margin-top:12px"><button class="btn sm" data-act="exp" data-v="dxlsx">${ic('down',15)} Excel</button><button class="btn sm" data-act="exp" data-v="dpdf">${ic('down',15)} PDF</button></div>`:'';
   return H`<div class="card" style="padding:12px 14px">
    <div class="fhead">${chips('d_status',[{v:'aberto',l:'Em aberto'},{v:'pago',l:'Pagas'},{v:'todas',l:'Todas'}],S.d_status)}</div>
@@ -4429,11 +4432,13 @@ document.addEventListener('click',async ev=>{
       S.f.sub=!S.f.sub; S.f.fixed={}; if(S.f.sub){ const ks=Object.keys(S.f.emps); ks.slice(0,-1).forEach(k=>{ if(parseMoney(S.f.emps[k])>0) S.f.fixed[k]=true; }); } fSubCalc(); render(); if(S.f.subErr) toast(S.f.subErr); break; }
     case 'fsave': await saveForm(); break;
     case 'dperiod': if(d.v==='all'){ S.d_from=null; S.d_to=null; } else { S.d_from=ym(+d.v,1); S.d_to=ym(+d.v,12); } S.d_limit=120; render(); break;
-    case 'dpair': S.d_dev=d.dev; S.d_cred=d.cred; S.d_pair=null; S.d_sub='lista'; S.d_limit=120; render(true); break;
-    case 'dpair2': S.d_pair=[d.a,d.b]; S.d_dev=''; S.d_cred=''; S.d_sub='lista'; S.d_limit=120; render(true); break;
+    case 'dpair': S.d_dev=[d.dev]; S.d_cred=[d.cred]; S.d_pair=null; S.d_sub='lista'; S.d_limit=120; render(true); break;
+    case 'dpair2': S.d_pair=[d.a,d.b]; S.d_dev=[]; S.d_cred=[]; S.d_sub='lista'; S.d_limit=120; render(true); break;
     case 'dopen': S.d_open=!S.d_open; render(); break;
     case 'dclearpair': S.d_pair=null; render(); break;
-    case 'dclrall': S.d_status='aberto'; S.d_from=null; S.d_to=null; S.d_dev=''; S.d_cred=''; S.d_pair=null; S.d_limit=120; render(); break;
+    case 'dclrall': S.d_status='aberto'; S.d_from=null; S.d_to=null; S.d_dev=[]; S.d_cred=[]; S.d_pair=null; S.d_limit=120; render(); break;
+    case 'dvtog': { const arr=S[d.k], i=arr.indexOf(d.v); if(i>=0) arr.splice(i,1); else arr.push(d.v); S.d_limit=120; render(); break; }
+    case 'dvclr': S[d.k]=[]; S.d_limit=120; render(); break;
     case 'dsel': if(el.checked) S.d_sel[d.id]=1; else delete S.d_sel[d.id]; render(); break;
     case 'dselall': shownDebts().forEach(x=>{ S.d_sel[x.id]=1; }); render(); break;
     case 'dsetdt': { const ids=Object.keys(S.d_sel), dt=S.d_paydt||hojeISO(); ids.forEach(id=>editEntry(id,{pagoEm:dt})); S.d_sel={}; await commit(); toast('Data do pagamento definida em '+ids.length+' lançamentos.'); break; }
