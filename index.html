@@ -565,15 +565,17 @@ try {
     { initializeApp },
     {
       browserLocalPersistence,
+      browserPopupRedirectResolver,
       createUserWithEmailAndPassword,
       EmailAuthProvider,
       getAuth,
       GoogleAuthProvider,
+      indexedDBLocalPersistence,
+      initializeAuth,
       onAuthStateChanged,
       reauthenticateWithCredential,
       sendEmailVerification,
       sendPasswordResetEmail,
-      setPersistence,
       signInWithEmailAndPassword,
       signInWithPopup,
       signOut,
@@ -638,7 +640,19 @@ try {
   } catch {
     db = getFirestore(app, firebaseConfig.firestoreDatabaseId);
   }
-  const auth = getAuth(app);
+  // A sessão fica sempre no localStorage. Antes, getAuth() guardava no IndexedDB e
+  // setPersistence() a movia de volta ao localStorage a cada carregamento: a sessão
+  // era apagada de um lugar antes de ser gravada no outro, e um F5 nesse instante
+  // fazia logoff. O IndexedDB fica só para recuperar sessões antigas salvas lá.
+  let auth;
+  try {
+    auth = initializeAuth(app, {
+      persistence: [browserLocalPersistence, indexedDBLocalPersistence],
+      popupRedirectResolver: browserPopupRedirectResolver,
+    });
+  } catch {
+    auth = getAuth(app);
+  }
 
   let messaging = null;
   if (msgModule && typeof msgModule.isSupported === 'function') {
@@ -697,10 +711,6 @@ try {
       localStorage.removeItem('fg_device_id');
     }
   };
-
-  setPersistence(auth, browserLocalPersistence).catch((err) => {
-    console.warn('Auth persistence warning:', err);
-  });
 
   async function testConnection() {
     try {
